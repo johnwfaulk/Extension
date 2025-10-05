@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "AI Context Orchestrator",
+  "version": "0.1.0",
+  "description": "A Grammarly-like experience for AI chat.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "identity"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/service-worker/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "src/content/content.js"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "src/sidebar/index.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/sidebar/index.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

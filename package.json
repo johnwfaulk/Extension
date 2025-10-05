@@ -1,3 +1,116 @@
+// Content Script
+
+console.log("AI Context Orchestrator Content Script Loaded");
+
+// Selectors for the chat input and chat log elements (These will be AI site specific)
+const CHAT_INPUT_SELECTOR = 'textarea'; // Example selector - Needs to be updated for target sites
+const CHAT_LOG_SELECTOR = 'div.chat-log'; // Example selector - Needs to be updated for target sites
+
+let inputObserver;
+let chatLogObserver;
+
+// Function to get the current prompt text
+function getCurrentPrompt() {
+    const inputElement = document.querySelector(CHAT_INPUT_SELECTOR);
+    return inputElement ? inputElement.value : null;
+}
+
+// Function to get the full chat log text
+function getChatLog() {
+    const chatLogElement = document.querySelector(CHAT_LOG_SELECTOR);
+    return chatLogElement ? chatLogElement.innerText : null;
+}
+
+// Function to inject compiled prompt into the input field and trigger submission
+function injectPrompt(compiledPrompt) {
+    const inputElement = document.querySelector(CHAT_INPUT_SELECTOR);
+    if (inputElement) {
+        inputElement.value = compiledPrompt;
+        // TODO: Programmatically trigger input event and submission (site specific)
+        console.log("Injected prompt:", compiledPrompt);
+    }
+}
+
+
+// Observe changes in the chat input for real-time analysis
+function observeInput() {
+    const inputElement = document.querySelector(CHAT_INPUT_SELECTOR);
+    if (inputElement) {
+        inputObserver = new MutationObserver(() => {
+            const promptText = getCurrentPrompt();
+            if (promptText) {
+                // Send prompt to service worker for analysis (with a debounce)
+                 debounceSendPrompt(promptText);
+            }
+        });
+        inputObserver.observe(inputElement, { attributes: true, childList: true, subtree: true, characterData: true });
+    }
+}
+
+// Debounce function to limit messages sent to the service worker
+function debounce(func, delay) {
+    let timeoutId;
+    return (...args) => {
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+            func.apply(null, args);
+        }, delay);
+    };
+}
+
+const debounceSendPrompt = debounce((promptText) => {
+     chrome.runtime.sendMessage({ type: 'ANALYZE_PROMPT', payload: promptText }, (response) => {
+        if (response.status === 'success') {
+            console.log('Prompt analysis suggestions:', response.suggestions);
+            // TODO: Send suggestions to the sidebar UI for rendering
+             chrome.runtime.sendMessage({ type: 'RENDER_SUGGESTIONS', payload: response.suggestions });
+        }
+    });
+}, 500); // Adjust debounce delay as needed
+
+
+// Observe changes in the chat log for analysis on new messages
+function observeChatLog() {
+    const chatLogElement = document.querySelector(CHAT_LOG_SELECTOR);
+    if (chatLogElement) {
+        chatLogObserver = new MutationObserver(() => {
+            const chatLogText = getChatLog();
+            if (chatLogText) {
+                 // Send chat log to service worker for analysis (maybe on chat completion or send button click)
+                 // TODO: Determine the best trigger for sending the chat log
+                 console.log("Chat log updated. Needs analysis.");
+                 // Example: Send on a perceived end of a turn
+                 // chrome.runtime.sendMessage({ type: 'ANALYZE_CHAT_LOG', payload: chatLogText });
+            }
+        });
+        chatLogObserver.observe(chatLogElement, { childList: true, subtree: true });
+    }
+}
+
+
+// Listen for messages from the sidebar UI or service worker
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    switch (request.type) {
+        case 'INJECT_PROMPT':
+            injectPrompt(request.payload);
+            sendResponse({status: 'success'});
+            break;
+        // Add other message types as needed
+        default:
+            console.warn('Unknown message type:', request.type);
+            break;
+    }
+});
+
+
+// Initial observation setup
+// Need to wait for the page to load and the elements to be available
+window.addEventListener('load', () => {
+    observeInput();
+    observeChatLog();
+    // TODO: Inject sidebar HTML into the page
+    // This might involve creating a div and appending the sidebar.html content
+});
 {
   "name": "ai-context-orchestrator",
   "private": true,
